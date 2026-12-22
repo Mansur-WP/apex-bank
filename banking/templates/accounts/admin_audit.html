@@ -1,0 +1,37 @@
+{% extends "base_app.html" %}
+{% block title %}Admin Audit Log — Apex Bank{% endblock %}
+{% block page_title %}Admin Audit Log{% endblock %}
+{% block content %}
+<div style="margin-bottom:1.25rem;">
+  <h1 style="font-size:1.4rem;font-weight:800;margin:0;">Administrative audit log</h1>
+  <p class="text-muted mt-1">Recorded sensitive administrative account actions.</p>
+</div>
+<form method="get" class="apex-card card-pad d-flex gap-2 flex-wrap mb-3">
+  <input type="search" name="q" value="{{ search_query }}" class="form-control flex-grow-1" placeholder="Account number, action or administrator">
+  <button class="btn-blue" type="submit"><i class="bi bi-search me-1"></i>Search</button>
+  {% if search_query %}<a href="{% url 'admin_audit' %}" class="btn-ghost">Clear</a>{% endif %}
+</form>
+<div class="apex-card" style="overflow:hidden;">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Action</th><th>Target account</th><th>Administrator</th><th>Timestamp</th></tr></thead>
+      <tbody>
+      {% for event in events %}
+        <tr><td>{{ event.get_action_display }}</td><td>{{ event.target_account_number }}</td><td>{{ event.actor.email|default:"Former user" }}</td><td>{{ event.created_at|date:"M j, Y H:i:s T" }}</td></tr>
+      {% empty %}
+        <tr><td colspan="4" class="text-center text-muted py-4">No matching administrative actions.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% if events.has_other_pages %}
+<nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Audit log pages">
+  <span class="small text-muted">Page {{ events.number }} of {{ events.paginator.num_pages }}</span>
+  <div class="d-flex gap-2">
+    {% if events.has_previous %}<a class="btn-ghost" href="?q={{ search_query|urlencode }}&page={{ events.previous_page_number }}">Previous</a>{% endif %}
+    {% if events.has_next %}<a class="btn-ghost" href="?q={{ search_query|urlencode }}&page={{ events.next_page_number }}">Next</a>{% endif %}
+  </div>
+</nav>
+{% endif %}
+{% endblock %}

@@ -38,6 +38,12 @@
       <form method="post" novalidate id="transferForm">
         {% csrf_token %}
 
+        {% if not transfer_pin_set %}
+        <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:0.65rem;padding:0.8rem 1rem;margin-bottom:1.25rem;color:#92400E;font-size:0.82rem;">
+          Set a transfer PIN before sending money. <a href="{% url 'profile' %}" style="font-weight:700;color:#1D4ED8;">Set it in your profile</a>.
+        </div>
+        {% endif %}
+
         <!-- Recipient -->
         <div style="margin-bottom:1rem;">
           <label for="{{ form.to_account_number.id_for_label }}" class="form-label">
@@ -55,7 +61,7 @@
             {% endfor %}
           {% endif %}
           <div style="font-size:0.75rem;color:#94A3B8;margin-top:0.35rem;">
-            Enter the 10-digit number, then tap <strong>Verify</strong> to confirm the account holder.
+            Enter the 10-digit number (spaces are okay), then tap <strong>Verify</strong> to confirm the account holder.
           </div>
         </div>
 
@@ -80,6 +86,21 @@
             {% endfor %}
           {% endif %}
         </div>
+
+        {% if transfer_pin_set %}
+        <div style="margin-bottom:1.25rem;">
+          <label for="{{ form.transfer_pin.id_for_label }}" class="form-label">
+            <i class="bi bi-shield-lock-fill me-1" style="color:#1E40AF;"></i>Transfer PIN
+          </label>
+          {{ form.transfer_pin }}
+          {% if form.transfer_pin.errors %}
+            {% for e in form.transfer_pin.errors %}
+              <div class="field-error"><i class="bi bi-exclamation-circle"></i>{{ e }}</div>
+            {% endfor %}
+          {% endif %}
+          <div style="font-size:0.75rem;color:#94A3B8;margin-top:0.35rem;">Enter your 6-digit PIN to authorize this transfer.</div>
+        </div>
+        {% endif %}
 
         <!-- Note -->
         <div style="margin-bottom:1.75rem;">
@@ -142,11 +163,16 @@
   const panel = document.getElementById("recipientVerifyPanel");
   const amountInput = document.getElementById("{{ form.amount.id_for_label }}");
   const confirmBtn = document.getElementById("confirmTransferBtn");
+  const transferPinSet = {{ transfer_pin_set|yesno:"true,false" }};
   let lastVerifiedNumber = null;
 
   function getCsrfToken() {
     const el = document.querySelector("[name=csrfmiddlewaretoken]");
     return el ? el.value : "";
+  }
+
+  function normalizeAccountNumber(value) {
+    return (value || "").replace(/\s+/g, "");
   }
 
   function resetVerification() {
@@ -210,7 +236,8 @@
   }
 
   async function verifyRecipient() {
-    const number = (accountInput.value || "").trim();
+    const number = normalizeAccountNumber(accountInput.value);
+    accountInput.value = number;
     resetVerification();
 
     if (number.length !== 10) {
@@ -231,9 +258,11 @@
       if (data.status === "found" && data.verified) {
         lastVerifiedNumber = number;
         renderPanel(successCard(data));
-        amountInput.disabled = false;
-        confirmBtn.disabled = false;
-        amountInput.focus();
+        if (transferPinSet) {
+          amountInput.disabled = false;
+          confirmBtn.disabled = false;
+          amountInput.focus();
+        }
       } else if (data.status === "self") {
         renderPanel(errorCard(data.message, "bi-person-x"));
       } else if (data.status === "not_found") {
@@ -251,7 +280,8 @@
   verifyBtn.addEventListener("click", verifyRecipient);
 
   accountInput.addEventListener("input", function () {
-    if (lastVerifiedNumber !== null && accountInput.value.trim() !== lastVerifiedNumber) {
+    const number = normalizeAccountNumber(accountInput.value);
+    if (lastVerifiedNumber !== null && number !== lastVerifiedNumber) {
       resetVerification();
     }
   });
@@ -264,7 +294,7 @@
   });
 
   document.getElementById("transferForm").addEventListener("submit", function (e) {
-    if (lastVerifiedNumber !== accountInput.value.trim()) {
+    if (lastVerifiedNumber !== normalizeAccountNumber(accountInput.value)) {
       e.preventDefault();
       renderPanel(errorCard("Please verify the recipient account before confirming.", "bi-shield-exclamation"));
     }

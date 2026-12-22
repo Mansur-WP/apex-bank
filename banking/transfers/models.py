@@ -57,6 +57,17 @@ class Transaction(models.Model):
         verbose_name = "Transaction"
         verbose_name_plural = "Transactions"
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["sender_account", "created_at"],
+                name="txn_sender_created_idx",
+            ),
+            models.Index(
+                fields=["receiver_account", "created_at"],
+                name="txn_receiver_created_idx",
+            ),
+            models.Index(fields=["created_at"], name="txn_created_at_idx"),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=Q(amount__gt=0),
@@ -124,4 +135,3 @@ class LedgerEntry(models.Model):
             f"@ {self.account.account_number} "
             f"({self.transaction.reference})"
         )
-

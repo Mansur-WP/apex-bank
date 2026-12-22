@@ -1,0 +1,43 @@
+{% extends "base_app.html" %}
+{% block title %}Transaction {{ transaction.reference }} — Apex Bank{% endblock %}
+{% block page_title %}Transaction Review{% endblock %}
+{% block content %}
+<div style="margin-bottom:1.25rem;">
+  <a href="{% url 'admin_transactions' %}" class="small">&larr; Transactions</a>
+  <h1 style="font-size:1.4rem;font-weight:800;margin:.35rem 0 0;">Transaction receipt</h1>
+</div>
+<div class="apex-card card-pad" style="max-width:760px;">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 pb-3 border-bottom">
+    <div><div class="stat-label">Reference</div><strong>{{ transaction.reference }}</strong></div>
+    <span class="badge-success">Completed</span>
+  </div>
+  <div class="py-3 border-bottom">
+    <div class="stat-label">Amount</div>
+    <div style="font-size:1.8rem;font-weight:800;">₦{{ transaction.amount|floatformat:2 }}</div>
+  </div>
+  <div class="row py-3 border-bottom">
+    <div class="col-md-6 mb-3 mb-md-0">
+      <div class="stat-label">Sender</div>
+      <strong>{{ transaction.sender_account.user.get_full_name }}</strong>
+      <div>{{ transaction.sender_account.user.email }}</div>
+      <div class="small text-muted">Account {{ transaction.sender_account.account_number }}</div>
+    </div>
+    <div class="col-md-6">
+      <div class="stat-label">Receiver</div>
+      <strong>{{ transaction.receiver_account.user.get_full_name }}</strong>
+      <div>{{ transaction.receiver_account.user.email }}</div>
+      <div class="small text-muted">Account {{ transaction.receiver_account.account_number }}</div>
+    </div>
+  </div>
+  <div class="py-3 border-bottom"><div class="stat-label">Completed at</div><strong>{{ transaction.created_at|date:"M j, Y H:i:s T" }}</strong></div>
+  <div class="py-3 border-bottom"><div class="stat-label">Narration</div><span>{{ transaction.note|default:"—" }}</span></div>
+  <div class="pt-3">
+    <div class="stat-label mb-2">Ledger entries</div>
+    {% for entry in transaction.ledger_entries.all %}
+      <div class="d-flex justify-content-between py-1"><span>{{ entry.get_entry_type_display|upper }} — {{ entry.account.account_number }}</span><strong>₦{{ entry.amount|floatformat:2 }}</strong></div>
+    {% empty %}
+      <div class="text-muted">No ledger entries are associated with this transaction.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

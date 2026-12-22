@@ -90,6 +90,41 @@
   </div>
   {% endif %}
 
+  {% if is_customer %}
+  <!-- Transfer PIN -->
+  <div class="apex-card card-pad" style="margin-bottom:1.25rem;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
+      <div style="font-size:0.92rem;font-weight:700;color:#0F172A;">Transfer PIN</div>
+      <div class="icon-circle" style="background:#EFF6FF;">
+        <i class="bi bi-shield-lock-fill" style="color:#1E40AF;font-size:0.9rem;"></i>
+      </div>
+    </div>
+    {% if transfer_pin_set %}
+      <p style="font-size:0.82rem;color:#047857;margin-bottom:1rem;">A transfer PIN is set. You can replace it below after confirming your password.</p>
+    {% else %}
+      <p style="font-size:0.82rem;color:#64748B;margin-bottom:1rem;">Set a 6-digit PIN to authorize transfers. Your current password is required to set or reset it.</p>
+    {% endif %}
+    <form method="post" action="{% url 'set_transfer_pin' %}" novalidate>
+      {% csrf_token %}
+      <div style="margin-bottom:0.9rem;">
+        <label for="id_current_password" class="form-label">Current password</label>
+        <input type="password" name="current_password" id="id_current_password" class="form-control" autocomplete="current-password" required />
+      </div>
+      <div style="margin-bottom:0.9rem;">
+        <label for="id_pin" class="form-label">New 6-digit PIN</label>
+        <input type="password" name="pin" id="id_pin" class="form-control" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" required />
+      </div>
+      <div style="margin-bottom:1.25rem;">
+        <label for="id_pin_confirmation" class="form-label">Confirm new PIN</label>
+        <input type="password" name="pin_confirmation" id="id_pin_confirmation" class="form-control" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" required />
+      </div>
+      <button type="submit" class="btn-blue w-100">
+        <i class="bi bi-shield-lock me-1"></i>{% if transfer_pin_set %}Change Transfer PIN{% else %}Set Transfer PIN{% endif %}
+      </button>
+    </form>
+  </div>
+  {% endif %}
+
   <!-- Change password -->
   <div class="apex-card card-pad" style="margin-bottom:1.25rem;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;">

@@ -1,32 +1,30 @@
 {% extends "base_app.html" %}
-
+{% block title %}Customer Wallets — Apex Bank{% endblock %}
+{% block page_title %}Customer Wallets{% endblock %}
 {% block content %}
-
-<h1>All Accounts</h1>
-
-<table>
-    <thead>
+<div style="margin-bottom:1.25rem;">
+  <h1 style="font-size:1.4rem;font-weight:800;margin:0;">Customer wallets</h1>
+  <p class="text-muted mt-1">Read-only balances and account states. Financial adjustments are not available in this app.</p>
+</div>
+<div class="apex-card" style="overflow:hidden;">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Account number</th><th>Customer</th><th>Email</th><th>Balance</th><th>Status</th><th>Opened</th></tr></thead>
+      <tbody>
+      {% for account in accounts %}
         <tr>
-            <th>Account Number</th>
-            <th>Owner</th>
-            <th>Balance</th>
+          <td>{{ account.account_number }}</td>
+          <td>{% if "customers" in admin_capabilities %}<a href="{% url 'admin_customer_detail' account.user_id %}">{{ account.user.get_full_name }}</a>{% else %}{{ account.user.get_full_name }}{% endif %}</td>
+          <td>{{ account.user.email }}</td>
+          <td>₦{{ account.balance|floatformat:2 }}</td>
+          <td>{% if account.status == "frozen" %}<span class="badge-sent">Suspended</span>{% else %}<span class="badge-success">Active</span>{% endif %}</td>
+          <td>{{ account.created_at|date:"M j, Y" }}</td>
         </tr>
-    </thead>
-
-    <tbody>
-
-    {% for account in accounts %}
-
-        <tr>
-            <td>{{ account.account_number }}</td>
-            <td>{{ account.owner.get_full_name }}</td>
-            <td>{{ account.balance }}</td>
-        </tr>
-
-    {% endfor %}
-
-    </tbody>
-
-</table>
-
+      {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No customer wallets are recorded.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}

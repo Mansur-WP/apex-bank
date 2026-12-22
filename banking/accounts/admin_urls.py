@@ -1,30 +1,34 @@
 from django.urls import path, include
 
-from .views import AdminDashboardView, AdminUsersView, AdminTransactionsView, AdminAccountsView
+from .admin_views import (
+    AdminAccountListView,
+    AdminAuditLogListView,
+    AdminCustomerDetailView,
+    AdminCustomerListView,
+    AdminDashboardView,
+    AdminTransactionDetailView,
+    AdminTransactionListView,
+)
 
 urlpatterns = [
-
+    path("", include("accounts.urls_freeze")),
+    path("", AdminDashboardView.as_view(), name="admin_dashboard"),
+    path("users/", AdminCustomerListView.as_view(), name="admin_users"),
     path(
-        "",
-        AdminDashboardView.as_view(),
-        name="admin_dashboard"
+        "users/<int:user_id>/",
+        AdminCustomerDetailView.as_view(),
+        name="admin_customer_detail",
     ),
-
-    path(
-        "users/",
-        AdminUsersView.as_view(),
-        name="admin_users"
-    ),
-
     path(
         "transactions/",
-        AdminTransactionsView.as_view(),
-        name="admin_transactions"
+        AdminTransactionListView.as_view(),
+        name="admin_transactions",
     ),
-
     path(
-        "accounts/",
-        AdminAccountsView.as_view(),
-        name="admin_accounts"
+        "transactions/<slug:reference>/",
+        AdminTransactionDetailView.as_view(),
+        name="admin_transaction_detail",
     ),
+    path("accounts/", AdminAccountListView.as_view(), name="admin_accounts"),
+    path("audit/", AdminAuditLogListView.as_view(), name="admin_audit"),
 ]

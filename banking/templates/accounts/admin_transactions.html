@@ -1,71 +1,45 @@
 {% extends "base_app.html" %}
-
+{% block title %}Transaction Monitoring — Apex Bank{% endblock %}
+{% block page_title %}Transactions{% endblock %}
 {% block content %}
-
-<div style="margin-bottom:1.5rem;">
-    <h1 style="
-        margin:0;
-        font-size:1.75rem;
-        font-weight:800;
-        color:#0F172A;
-    ">
-        All Transactions
-    </h1>
-
-    <p style="
-        margin-top:0.35rem;
-        color:#64748B;
-    ">
-        Monitor all transfers performed in Apex Bank.
-    </p>
+<div style="margin-bottom:1.25rem;">
+  <h1 style="font-size:1.4rem;font-weight:800;margin:0;">Transaction monitoring</h1>
+  <p class="text-muted mt-1">Search references, account numbers, names or customer emails.</p>
 </div>
-<div class="apex-card card-pad" style="margin-bottom:1rem;">
-    <div style="
-        font-size:0.9rem;
-        color:#64748B;
-    ">
-        Total Transactions
-    </div>
-
-    <div style="
-        font-size:2rem;
-        font-weight:800;
-        color:#0F172A;
-    ">
-        {{ transactions|length }}
-    </div>
-</div>
-<div class="apex-card card-pad">    
-<table>
-    <thead style="
-    background:#F8FAFC;
-">
+<form method="get" class="apex-card card-pad d-flex gap-2 flex-wrap mb-3">
+  <input type="search" name="q" value="{{ search_query }}" class="form-control flex-grow-1" placeholder="Reference, customer or account">
+  <button class="btn-blue" type="submit"><i class="bi bi-search me-1"></i>Search</button>
+  {% if search_query %}<a href="{% url 'admin_transactions' %}" class="btn-ghost">Clear</a>{% endif %}
+</form>
+<div class="alert alert-info">{{ transaction_status_note }}</div>
+<div class="apex-card" style="overflow:hidden;">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Reference</th><th>Sender</th><th>Receiver</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
+      <tbody>
+      {% for transaction in transactions %}
         <tr>
-            <th style="padding:12px;text-align:left;">Transaction ID</th>
-            <th style="padding:12px;text-align:left;">Sender</th>
-            <th style="padding:12px;text-align:left;">Receiver</th>
-            <th style="padding:12px;text-align:left;">Amount</th>
-            <th style="padding:12px;text-align:left;">>Date</th>
+          <td><a href="{% url 'admin_transaction_detail' transaction.reference %}">{{ transaction.reference }}</a></td>
+          <td>{{ transaction.sender_account.user.get_full_name }}<div class="small text-muted">{{ transaction.sender_account.account_number }}</div></td>
+          <td>{{ transaction.receiver_account.user.get_full_name }}<div class="small text-muted">{{ transaction.receiver_account.account_number }}</div></td>
+          <td>₦{{ transaction.amount|floatformat:2 }}</td>
+          <td><span class="badge-success">Completed</span></td>
+          <td>{{ transaction.created_at|date:"M j, Y H:i" }}</td>
         </tr>
-    </thead>
-
-    <tbody>
-
-    {% for transaction in transactions %}
-
-        <tr>
-            <td>{{ transaction.id }}</td>
-            <td>{{ transaction.sender.get_full_name }}</td>
-            <td>{{ transaction.receiver.get_full_name }}</td>
-            <td>₦{{ transaction.amount }}</td>
-            <td>{{ transaction.created_at|date:"M d, Y H:i" }}</td>
-        </tr>
-
-    {% endfor %}
-
-    </tbody>
-
-</table>
+      {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No matching recorded transactions.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
-
+{% if transactions.has_other_pages %}
+<nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Transaction pages">
+  <span class="small text-muted">Page {{ transactions.number }} of {{ transactions.paginator.num_pages }}</span>
+  <div class="d-flex gap-2">
+    {% if transactions.has_previous %}<a class="btn-ghost" href="?{{ filter_query }}{% if filter_query %}&{% endif %}page={{ transactions.previous_page_number }}">Previous</a>{% endif %}
+    {% if transactions.has_next %}<a class="btn-ghost" href="?{{ filter_query }}{% if filter_query %}&{% endif %}page={{ transactions.next_page_number }}">Next</a>{% endif %}
+  </div>
+</nav>
+{% endif %}
 {% endblock %}

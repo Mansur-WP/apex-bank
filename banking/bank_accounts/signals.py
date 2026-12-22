@@ -50,5 +50,5 @@ def create_account_for_new_user(sender, instance, created, **kwargs):
         created  — True if this is an INSERT (new row), False if UPDATE
         **kwargs — additional signal arguments (we don't need them)
     """
-    if created:
+    if created and not instance.is_staff:
         Account.objects.create(user=instance)

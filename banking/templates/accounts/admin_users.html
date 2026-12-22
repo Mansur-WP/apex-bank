@@ -1,30 +1,50 @@
 {% extends "base_app.html" %}
 
+{% block title %}Customer Management — Apex Bank{% endblock %}
+{% block page_title %}Customers{% endblock %}
 {% block content %}
-
-<h1>All Users</h1>
-
-<table>
-    <thead>
+<div style="margin-bottom:1.25rem;">
+  <h1 style="font-size:1.4rem;font-weight:800;margin:0;">Customer management</h1>
+  <p class="text-muted mt-1">Search by customer name, email or account number.</p>
+</div>
+<form method="get" class="apex-card card-pad d-flex gap-2 flex-wrap mb-3">
+  <input type="search" name="q" value="{{ search_query }}" class="form-control flex-grow-1" placeholder="Search customers">
+  <button class="btn-blue" type="submit"><i class="bi bi-search me-1"></i>Search</button>
+  {% if search_query %}<a href="{% url 'admin_users' %}" class="btn-ghost">Clear</a>{% endif %}
+</form>
+<div class="apex-card" style="overflow:hidden;">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Customer</th><th>Email</th><th>Account number</th><th>Balance</th><th>Status</th><th>Joined</th><th></th></tr></thead>
+      <tbody>
+      {% for customer in users %}
         <tr>
-            <th>Name</th>
-            <th>Email</th>
+          <td>{{ customer.get_full_name }}</td>
+          <td>{{ customer.email }}</td>
+          <td>{{ customer.account.account_number|default:"—" }}</td>
+          <td>{% if customer.account %}₦{{ customer.account.balance|floatformat:2 }}{% else %}—{% endif %}</td>
+          <td>
+            {% if not customer.is_active %}<span class="badge-sent">Disabled</span>
+            {% elif customer.is_frozen or customer.account.status == "frozen" %}<span class="badge-sent">Suspended</span>
+            {% else %}<span class="badge-success">Active</span>{% endif %}
+          </td>
+          <td>{{ customer.date_joined|date:"M j, Y" }}</td>
+          <td><a href="{% url 'admin_customer_detail' customer.pk %}" class="btn-ghost">Review</a></td>
         </tr>
-    </thead>
-
-    <tbody>
-
-    {% for user in users %}
-
-        <tr>
-            <td>{{ user.get_full_name }}</td>
-            <td>{{ user.email }}</td>
-        </tr>
-
-    {% endfor %}
-
-    </tbody>
-
-</table>
-
+      {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No matching customers.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% if users.has_other_pages %}
+<nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Customer pages">
+  <span class="small text-muted">Page {{ users.number }} of {{ users.paginator.num_pages }}</span>
+  <div class="d-flex gap-2">
+    {% if users.has_previous %}<a class="btn-ghost" href="?q={{ search_query|urlencode }}&page={{ users.previous_page_number }}">Previous</a>{% endif %}
+    {% if users.has_next %}<a class="btn-ghost" href="?q={{ search_query|urlencode }}&page={{ users.next_page_number }}">Next</a>{% endif %}
+  </div>
+</nav>
+{% endif %}
 {% endblock %}

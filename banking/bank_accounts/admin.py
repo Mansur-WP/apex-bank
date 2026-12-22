@@ -50,8 +50,17 @@ class AccountAdmin(admin.ModelAdmin):
     list_display = ("account_number", "user_email", "balance", "created_at", "updated_at")
     list_filter  = ("created_at",)
     search_fields = ("account_number", "user__email", "user__first_name", "user__last_name")
-    readonly_fields = ("account_number", "balance", "created_at", "updated_at")
+    readonly_fields = ("account_number", "balance", "status", "created_at", "updated_at")
     ordering = ("-created_at",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
     @admin.display(description="User email", ordering="user__email")
     def user_email(self, obj):

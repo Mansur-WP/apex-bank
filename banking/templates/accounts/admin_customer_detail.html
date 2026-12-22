@@ -1,0 +1,71 @@
+{% extends "base_app.html" %}
+{% block title %}Customer Review — Apex Bank{% endblock %}
+{% block page_title %}Customer Review{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:1.25rem;">
+  <div>
+    <a href="{% url 'admin_users' %}" class="small">&larr; Customers</a>
+    <h1 style="font-size:1.4rem;font-weight:800;margin:.35rem 0 0;">{{ customer.get_full_name }}</h1>
+    <div class="text-muted">{{ customer.email }}</div>
+  </div>
+  {% if not customer.is_active %}<span class="badge-sent">Disabled</span>
+  {% elif customer.is_frozen or account.status == "frozen" %}<span class="badge-sent">Suspended</span>
+  {% else %}<span class="badge-success">Active</span>{% endif %}
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem;margin-bottom:1rem;">
+  <div class="apex-card card-pad"><div class="stat-label">Account number</div><div style="font-weight:700;">{{ account.account_number|default:"No account" }}</div></div>
+  <div class="apex-card card-pad"><div class="stat-label">Balance</div><div class="stat-value" style="font-size:1.3rem;">{% if account %}₦{{ account.balance|floatformat:2 }}{% else %}—{% endif %}</div></div>
+  <div class="apex-card card-pad"><div class="stat-label">Account status</div><div style="font-weight:700;">{% if account %}{{ account.get_status_display }}{% else %}Unavailable{% endif %}</div></div>
+  <div class="apex-card card-pad"><div class="stat-label">Customer since</div><div style="font-weight:700;">{{ customer.date_joined|date:"M j, Y" }}</div></div>
+</div>
+
+<div class="apex-card card-pad mb-3">
+  <h2 style="font-size:1rem;font-weight:700;">Identity verification</h2>
+  {% if kyc_supported %}
+    <p>Verification details are available for this customer.</p>
+  {% else %}
+    <p class="text-muted mb-0">KYC data and document review are not implemented in the current application.</p>
+  {% endif %}
+</div>
+
+{% if account and "freeze_accounts" in admin_capabilities %}
+<div class="apex-card card-pad mb-3">
+  <h2 style="font-size:1rem;font-weight:700;">Account restrictions</h2>
+  <p class="text-muted small">Actions are recorded in the admin audit log.</p>
+  {% if account.status == "frozen" %}
+  <form method="post" action="{% url 'unfreeze_account' %}">
+    {% csrf_token %}<input type="hidden" name="account_number" value="{{ account.account_number }}">
+    <button class="btn btn-success" onclick="return confirm('Reactivate this customer account?')">Reactivate account</button>
+  </form>
+  {% else %}
+  <form method="post" action="{% url 'freeze_account' %}">
+    {% csrf_token %}<input type="hidden" name="account_number" value="{{ account.account_number }}">
+    <button class="btn btn-danger" onclick="return confirm('Suspend this customer account?')">Suspend account</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if "transactions" in admin_capabilities %}
+<div class="apex-card" style="overflow:hidden;">
+  <div style="padding:1rem 1.25rem;border-bottom:1px solid #E2E8F0;"><h2 style="font-size:1rem;font-weight:700;margin:0;">Recent transaction history</h2></div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Reference</th><th>From</th><th>To</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
+      <tbody>
+      {% for transaction in transactions %}
+        <tr>
+          <td><a href="{% url 'admin_transaction_detail' transaction.reference %}">{{ transaction.reference }}</a></td>
+          <td>{{ transaction.sender_account.user.get_full_name }}</td>
+          <td>{{ transaction.receiver_account.user.get_full_name }}</td>
+          <td>₦{{ transaction.amount|floatformat:2 }}</td>
+          <td><span class="badge-success">Completed</span></td>
+          <td>{{ transaction.created_at|date:"M j, Y H:i" }}</td>
+        </tr>
+      {% empty %}<tr><td colspan="6" class="text-center text-muted py-4">No recorded transactions for this customer.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

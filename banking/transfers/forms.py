@@ -3,19 +3,19 @@ transfers/forms.py — TransferForm for Phase 3.
 """
 
 from django import forms
+from django.core.validators import RegexValidator
 
 
 class TransferForm(forms.Form):
     to_account_number = forms.CharField(
         label="Recipient account number",
-        max_length=10,
-        min_length=10,
+        max_length=32,
         widget=forms.TextInput(attrs={
             "class": "form-control",
-            "placeholder": "Enter 10-digit account number",
+            "placeholder": "Enter 10-digit account number (spaces are okay)",
             "autocomplete": "off",
             "inputmode": "numeric",
-            "maxlength": "10",
+            "maxlength": "32",
         }),
     )
     amount = forms.DecimalField(
@@ -29,6 +29,20 @@ class TransferForm(forms.Form):
             "min": "0.01",
         }),
     )
+    transfer_pin = forms.CharField(
+        label="6-digit transfer PIN",
+        min_length=6,
+        max_length=6,
+        validators=[RegexValidator(r"\A[0-9]{6}\Z", "PIN must contain 6 digits.")],
+        widget=forms.PasswordInput(attrs={
+            "class": "form-control",
+            "placeholder": "Enter your transfer PIN",
+            "inputmode": "numeric",
+            "autocomplete": "off",
+            "maxlength": "6",
+            "pattern": "[0-9]{6}",
+        }),
+    )
     note = forms.CharField(
         label="Narration (optional)",
         max_length=200,
@@ -40,9 +54,11 @@ class TransferForm(forms.Form):
     )
 
     def clean_to_account_number(self):
-        value = self.cleaned_data["to_account_number"].strip()
-        if not value.isdigit():
-            raise forms.ValidationError("Account number must contain digits only.")
+        value = "".join(self.cleaned_data["to_account_number"].split())
+        if len(value) != 10 or not value.isdigit():
+            raise forms.ValidationError(
+                "Enter a valid 10-digit account number. Spaces are okay."
+            )
         return value
 
     def clean_amount(self):

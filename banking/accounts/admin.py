@@ -13,13 +13,58 @@ How it connects:
 
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.models import Group
 
-from .models import CustomUser
+from .models import AdminAuditLog, CustomUser
+
+
+class SuperuserManagedGroupAdmin(admin.ModelAdmin):
+    list_display = ("name",)
+    search_fields = ("name",)
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+
+admin.site.unregister(Group)
+admin.site.register(Group, SuperuserManagedGroupAdmin)
+
+
+@admin.register(AdminAuditLog)
+class AdminAuditLogAdmin(admin.ModelAdmin):
+    list_display = ("action", "target_account_number", "actor", "created_at")
+    list_filter = ("action", "created_at")
+    search_fields = ("target_account_number", "actor__email")
+    readonly_fields = ("actor", "action", "target_account_number", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(CustomUser)
 class CustomUserAdmin(UserAdmin):
     model = CustomUser
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
     list_display = (
         "email",
@@ -45,10 +90,7 @@ class CustomUserAdmin(UserAdmin):
 
     ordering = ("-date_joined",)
 
-    readonly_fields = (
-        "last_login",
-        "date_joined",
-    )
+    readonly_fields = ("last_login", "date_joined", "is_frozen")
 
     fieldsets = (
         (None, {"fields": ("email", "password")}),
@@ -95,4 +137,3 @@ class CustomUserAdmin(UserAdmin):
             },
         ),
     )
-

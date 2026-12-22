@@ -319,7 +319,7 @@ def verify_recipient_account(
     account_number: str,
     sender_account: Account,
 ) -> RecipientVerification:
-    number = (account_number or "").strip()
+    number = "".join((account_number or "").split())
 
     if len(number) != 10 or not number.isdigit():
         return RecipientVerification(

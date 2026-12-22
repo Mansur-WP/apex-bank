@@ -23,6 +23,7 @@ How it connects:
 """
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.contrib.auth.hashers import check_password, make_password
 from django.db import models
 
 
@@ -70,6 +71,9 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_frozen = models.BooleanField(default=False, db_index=True, verbose_name="Frozen")
     is_staff = models.BooleanField(default=False)
+    transfer_pin_hash = models.CharField(max_length=128, blank=True)
+    transfer_pin_failed_attempts = models.PositiveSmallIntegerField(default=0)
+    transfer_pin_locked_until = models.DateTimeField(blank=True, null=True)
 
     date_joined = models.DateTimeField(auto_now_add=True)
 
@@ -94,5 +98,44 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
         """Return just the first name, used in greeting messages."""
         return self.first_name
 
+    @property
+    def has_transfer_pin(self):
+        return bool(self.transfer_pin_hash)
+
+    def set_transfer_pin(self, pin):
+        self.transfer_pin_hash = make_password(pin)
+        self.transfer_pin_failed_attempts = 0
+        self.transfer_pin_locked_until = None
+
+    def check_transfer_pin(self, pin):
+        return bool(self.transfer_pin_hash) and check_password(
+            pin, self.transfer_pin_hash
+        )
+
     def __str__(self):
         return self.email
+
+
+class AdminAuditLog(models.Model):
+    """Append-only record of sensitive administrative account actions."""
+
+    class Action(models.TextChoices):
+        FREEZE_ACCOUNT = "freeze_account", "Freeze account"
+        UNFREEZE_ACCOUNT = "unfreeze_account", "Unfreeze account"
+
+    actor = models.ForeignKey(
+        "accounts.CustomUser",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="admin_audit_events",
+    )
+    action = models.CharField(max_length=32, choices=Action.choices)
+    target_account_number = models.CharField(max_length=10)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.action}: {self.target_account_number}"

@@ -1,18 +1,17 @@
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib import messages
-from django.shortcuts import redirect, get_object_or_404
+from django.shortcuts import redirect
 from django.views import View
 
-from .admin_actions import freeze_account, unfreeze_account
+from .admin_actions import (
+    AccountNotFound,
+    AdminAccountActionError,
+    freeze_account,
+    unfreeze_account,
+)
+from .admin_views import AdminCapabilityMixin
 
-from bank_accounts.models import Account
-
-
-class FreezeAccountView(LoginRequiredMixin, UserPassesTestMixin, View):
-    login_url = "/accounts/login/"
-
-    def test_func(self):
-        return self.request.user.is_staff
+class FreezeAccountView(AdminCapabilityMixin, View):
+    capability = "freeze_accounts"
 
     def post(self, request):
         account_number = request.POST.get("account_number", "").strip()
@@ -23,19 +22,16 @@ class FreezeAccountView(LoginRequiredMixin, UserPassesTestMixin, View):
         try:
             freeze_account(acting_user=request.user, account_number=account_number)
             messages.success(request, f"Account {account_number} frozen.")
-        except Account.DoesNotExist:
+        except AccountNotFound:
             messages.error(request, "Account not found.")
-        except Exception as exc:
+        except AdminAccountActionError as exc:
             messages.error(request, str(exc))
 
         return redirect("admin_dashboard")
 
 
-class UnfreezeAccountView(LoginRequiredMixin, UserPassesTestMixin, View):
-    login_url = "/accounts/login/"
-
-    def test_func(self):
-        return self.request.user.is_staff
+class UnfreezeAccountView(AdminCapabilityMixin, View):
+    capability = "freeze_accounts"
 
     def post(self, request):
         account_number = request.POST.get("account_number", "").strip()
@@ -46,10 +42,9 @@ class UnfreezeAccountView(LoginRequiredMixin, UserPassesTestMixin, View):
         try:
             unfreeze_account(acting_user=request.user, account_number=account_number)
             messages.success(request, f"Account {account_number} unfrozen.")
-        except Account.DoesNotExist:
+        except AccountNotFound:
             messages.error(request, "Account not found.")
-        except Exception as exc:
+        except AdminAccountActionError as exc:
             messages.error(request, str(exc))
 
         return redirect("admin_dashboard")
-

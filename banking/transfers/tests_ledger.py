@@ -10,6 +10,7 @@ from .services import execute_transfer
 
 
 User = get_user_model()
+TEST_TRANSFER_PIN = "246810"
 
 
 class LedgerVisibilityTests(TestCase):
@@ -34,6 +35,13 @@ class LedgerVisibilityTests(TestCase):
             last_name="Staff",
             is_staff=True,
         )
+        for user in (self.alice, self.bob):
+            user.set_transfer_pin(TEST_TRANSFER_PIN)
+            user.save(update_fields=[
+                "transfer_pin_hash",
+                "transfer_pin_failed_attempts",
+                "transfer_pin_locked_until",
+            ])
 
         # create one transfer to generate ledger entries
         execute_transfer(
@@ -41,6 +49,7 @@ class LedgerVisibilityTests(TestCase):
             self.bob.account.account_number,
             Decimal("100.00"),
             note="Ledger visibility",
+            transfer_pin=TEST_TRANSFER_PIN,
         )
 
         self.client.login(email="alice@apex.test", password="SecurePass123!")
@@ -65,4 +74,3 @@ class LedgerVisibilityTests(TestCase):
         resp = self.client.get(reverse("ledger_audit"))
         # non-staff should get 403
         self.assertIn(resp.status_code, [401, 403])
-

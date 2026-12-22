@@ -40,6 +40,7 @@ Unlike a simple wallet application, Apex Bank follows banking principles that en
 * Starting Balance Assignment
 * Account Dashboard
 * Money Transfers
+* 6-Digit Transfer PIN Authorization
 * Transaction History
 * Transaction Details
 * Account Statements
@@ -151,6 +152,7 @@ This approach provides:
 * Atomic Database Transactions
 * Row-Level Account Locking
 * Safe Transfer Processing
+* Hashed Transfer PINs with Temporary Lockout After Repeated Failures
 * Protected Financial Records
 * Secure User Authorization
 
@@ -379,6 +381,27 @@ http://127.0.0.1:8000
 Apex Bank is a banking simulation project created for educational, research, and portfolio purposes.
 
 This application does not process real money and must not be used for actual financial transactions.
+
+## 🛡️ Administrative Workspace
+
+Staff accounts use the separate `/admin-dashboard/` workspace. Customer-facing
+banking routes reject staff users, and staff login redirects to the administrative
+overview. New staff users do not receive a personal bank account automatically;
+existing account records are preserved.
+
+Administrative capabilities are assigned through Django Groups using these exact
+role names: `Super Admin`, `Finance Admin`, `Operations Admin`, `Support Admin`,
+`Compliance Admin`, and `Auditor`. A superuser manages staff accounts and role
+groups through Django Admin. Existing staff users with no group retain the prior
+full staff-dashboard access for compatibility; once a group is assigned, its
+capabilities apply, and unrecognized-only groups grant no dashboard capabilities.
+
+The administrative workspace reports customer accounts, completed transfers,
+ledger records, wallet balances, and audited freeze/reactivation actions from
+the application database. The current schema does not record failed or pending
+transfers, KYC documents, disputes, reversals, transaction fees, institutional
+settlements, or login/IP history; those modules are not simulated or represented
+as real financial data.
 
 ---
 

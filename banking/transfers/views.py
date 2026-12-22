@@ -5,11 +5,12 @@ transfers/views.py — Transfers, history, statement, and transaction detail vie
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.views import View
+
+from accounts.permissions import CustomerOnlyMixin
 
 from .forms import TransferForm
 from .selectors import (
@@ -24,6 +25,9 @@ from .services import (
     InsufficientFundsError,
     ReceiverNotFoundError,
     SelfTransferError,
+    TransferPinInvalidError,
+    TransferPinLockedError,
+    TransferPinNotSetError,
     TransferError,
     execute_transfer,
 )
@@ -57,11 +61,11 @@ def _transaction_list_context(account, request, result):
     }
 
 
-class VerifyRecipientView(LoginRequiredMixin, View):
+class VerifyRecipientView(CustomerOnlyMixin, View):
     """
     JSON endpoint: verify recipient account number before transfer.
 
-    GET /transfers/verify/?account_number=1234567890
+    GET /transfers/verify-recipient/?account_number=1234567890
   """
 
     login_url = "/accounts/login/"
@@ -80,8 +84,7 @@ class VerifyRecipientView(LoginRequiredMixin, View):
         return JsonResponse(result.to_dict(), status=status_code)
 
 
-class TransferView(LoginRequiredMixin, View):
-    login_url = "/accounts/login/"
+class TransferView(CustomerOnlyMixin, View):
     template_name = "transfers/transfer.html"
 
     def get(self, request):
@@ -96,6 +99,7 @@ class TransferView(LoginRequiredMixin, View):
         return render(request, self.template_name, {
             "form": TransferForm(),
             "account": account,
+            "transfer_pin_set": request.user.has_transfer_pin,
         })
 
     def post(self, request):
@@ -114,6 +118,7 @@ class TransferView(LoginRequiredMixin, View):
             return render(request, self.template_name, {
                 "form": form,
                 "account": sender_account,
+                "transfer_pin_set": request.user.has_transfer_pin,
             })
 
         to_account_number = form.cleaned_data["to_account_number"]
@@ -126,13 +131,26 @@ class TransferView(LoginRequiredMixin, View):
                 to_account_number,
                 amount,
                 note=note,
+                transfer_pin=form.cleaned_data["transfer_pin"],
             )
+        except TransferPinNotSetError as exc:
+            messages.error(request, str(exc))
+            return redirect("profile")
+        except (TransferPinInvalidError, TransferPinLockedError) as exc:
+            form.add_error("transfer_pin", str(exc))
+            messages.error(request, str(exc))
+            return render(request, self.template_name, {
+                "form": form,
+                "account": sender_account,
+                "transfer_pin_set": request.user.has_transfer_pin,
+            })
         except ReceiverNotFoundError:
             form.add_error("to_account_number", "No account found with that number.")
             messages.error(request, "Transfer failed: recipient account not found.")
             return render(request, self.template_name, {
                 "form": form,
                 "account": sender_account,
+                "transfer_pin_set": request.user.has_transfer_pin,
             })
         except SelfTransferError:
             form.add_error(
@@ -143,6 +161,7 @@ class TransferView(LoginRequiredMixin, View):
             return render(request, self.template_name, {
                 "form": form,
                 "account": sender_account,
+                "transfer_pin_set": request.user.has_transfer_pin,
             })
         except InsufficientFundsError as exc:
             form.add_error(
@@ -156,12 +175,14 @@ class TransferView(LoginRequiredMixin, View):
             return render(request, self.template_name, {
                 "form": form,
                 "account": sender_account,
+                "transfer_pin_set": request.user.has_transfer_pin,
             })
         except TransferError as exc:
             messages.error(request, f"Transfer failed: {exc}")
             return render(request, self.template_name, {
                 "form": form,
                 "account": sender_account,
+                "transfer_pin_set": request.user.has_transfer_pin,
             })
 
         txn = result.transaction
@@ -172,10 +193,9 @@ class TransferView(LoginRequiredMixin, View):
         return redirect("dashboard")
 
 
-class TransactionHistoryView(LoginRequiredMixin, View):
+class TransactionHistoryView(CustomerOnlyMixin, View):
     """Phase 5: searchable, filterable, paginated transaction history."""
 
-    login_url = "/accounts/login/"
     template_name = "transfers/history.html"
 
     def get(self, request):
@@ -195,10 +215,9 @@ class TransactionHistoryView(LoginRequiredMixin, View):
         )
 
 
-class AccountStatementView(LoginRequiredMixin, View):
+class AccountStatementView(CustomerOnlyMixin, View):
     """Phase 5: account statement with summary statistics and paginated table."""
 
-    login_url = "/accounts/login/"
     template_name = "transfers/statement.html"
 
     def get(self, request):
@@ -218,14 +237,13 @@ class AccountStatementView(LoginRequiredMixin, View):
         )
 
 
-class TransactionDetailView(LoginRequiredMixin, View):
+class TransactionDetailView(CustomerOnlyMixin, View):
     """
     Phase 4: dedicated transaction detail page.
 
     Ownership is enforced in get_transaction_for_account — other users get 404.
     """
 
-    login_url = "/accounts/login/"
     template_name = "transfers/transaction_detail.html"
 
     def get(self, request, reference):

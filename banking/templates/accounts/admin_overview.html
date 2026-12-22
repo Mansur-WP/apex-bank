@@ -1,0 +1,280 @@
+{% extends "base_app.html" %}
+
+{% block title %}Administration — Apex Bank{% endblock %}
+{% block page_title %}Administration Overview{% endblock %}
+
+{% block extra_styles %}
+  .admin-overview .overview-header { margin-bottom: 1.75rem !important; }
+  .admin-overview .metric-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .admin-overview .metric-card {
+    min-width: 0;
+    min-height: 146px;
+    padding: 1.25rem 1.35rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1rem;
+    color: inherit;
+    text-decoration: none;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+  .admin-overview a.metric-card:hover {
+    color: inherit;
+    border-color: #CBD5E1;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .09);
+    transform: translateY(-2px);
+  }
+  .admin-overview a.metric-card:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .35);
+    outline-offset: 3px;
+  }
+  .admin-overview .metric-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem;
+  }
+  .admin-overview .metric-card .stat-label {
+    margin: .15rem 0 0;
+    line-height: 1.45;
+  }
+  .admin-overview .metric-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    font-size: 1rem;
+  }
+  .admin-overview .metric-value {
+    font-size: clamp(1.5rem, 2vw, 1.85rem);
+    line-height: 1.15;
+    font-weight: 800;
+    letter-spacing: -.04em;
+    color: #0F172A;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .admin-overview .metric-value--compact { font-size: clamp(1.15rem, 1.6vw, 1.4rem); }
+  .admin-overview .metric-note {
+    margin-top: .35rem;
+    font-size: .75rem;
+    line-height: 1.45;
+    color: #64748B;
+  }
+  @media (max-width: 575px) {
+    .admin-overview .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+    .admin-overview .metric-card { min-height: 136px; padding: 1rem; gap: .75rem; }
+    .admin-overview .metric-card .stat-label { font-size: .65rem; letter-spacing: .06em; }
+    .admin-overview .metric-icon { width: 34px; height: 34px; border-radius: 10px; }
+    .admin-overview .metric-value { font-size: 1.4rem; }
+    .admin-overview .metric-value--compact { font-size: 1.05rem; }
+    .admin-overview .metric-note { font-size: .7rem; }
+  }
+  @media (max-width: 359px) {
+    .admin-overview .metric-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .admin-overview .metric-card { transition: none; }
+  }
+{% endblock %}
+
+{% block content %}
+<div class="admin-overview">
+<div class="overview-header" style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;">
+  <div>
+    <h1 style="font-size:1.45rem;font-weight:800;margin:0;color:#0F172A;">Platform overview</h1>
+    <p style="font-size:0.875rem;color:#64748B;margin:.3rem 0 0;">Operational reporting from recorded Apex Bank data.</p>
+  </div>
+  <span class="badge-success"><i class="bi bi-shield-lock-fill me-1"></i>Staff workspace</span>
+</div>
+
+<div class="metric-grid">
+  {% if "customers" in admin_capabilities %}
+  <a href="{% url 'admin_users' %}" class="apex-card metric-card">
+    <div class="metric-card-top">
+      <div class="stat-label">Registered customers</div>
+      <span class="metric-icon" style="background:#EFF6FF;color:#1E40AF;"><i class="bi bi-people-fill" aria-hidden="true"></i></span>
+    </div>
+    <div class="metric-value">{{ total_customers }}</div>
+  </a>
+  <a href="{% url 'admin_users' %}" class="apex-card metric-card">
+    <div class="metric-card-top">
+      <div class="stat-label">Active customers</div>
+      <span class="metric-icon" style="background:#ECFDF5;color:#059669;"><i class="bi bi-person-check-fill" aria-hidden="true"></i></span>
+    </div>
+    <div class="metric-value">{{ active_customers }}</div>
+  </a>
+  {% endif %}
+  {% if "transactions" in admin_capabilities %}
+  <a href="{% url 'admin_transactions' %}" class="apex-card metric-card">
+    <div class="metric-card-top">
+      <div class="stat-label">Total transactions</div>
+      <span class="metric-icon" style="background:#FFF7ED;color:#C2410C;"><i class="bi bi-arrow-left-right" aria-hidden="true"></i></span>
+    </div>
+    <div class="metric-value">{{ total_transactions }}</div>
+  </a>
+  <a href="{% url 'admin_transactions' %}" class="apex-card metric-card">
+    <div class="metric-card-top">
+      <div class="stat-label">Completed transfers</div>
+      <span class="metric-icon" style="background:#ECFDF5;color:#059669;"><i class="bi bi-check-circle-fill" aria-hidden="true"></i></span>
+    </div>
+    <div class="metric-value">{{ successful_transactions }}</div>
+  </a>
+  <a href="{% url 'admin_transactions' %}" class="apex-card metric-card">
+    <div class="metric-card-top">
+      <div class="stat-label">Transaction volume</div>
+      <span class="metric-icon" style="background:#EFF6FF;color:#1E40AF;"><i class="bi bi-cash-stack" aria-hidden="true"></i></span>
+    </div>
+    <div class="metric-value metric-value--compact">₦{{ transaction_volume|floatformat:2 }}</div>
+  </a>
+  <div class="apex-card metric-card">
+    <div class="metric-card-top">
+      <div class="stat-label">Failed transactions</div>
+      <span class="metric-icon" style="background:#FEF2F2;color:#B91C1C;"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i></span>
+    </div>
+    <div>
+      <div class="metric-value metric-value--compact">Not tracked</div>
+      <div class="metric-note">{{ transaction_status_note }}</div>
+    </div>
+  </div>
+  <div class="apex-card metric-card">
+    <div class="metric-card-top">
+      <div class="stat-label">Pending transactions</div>
+      <span class="metric-icon" style="background:#FFFBEB;color:#B45309;"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
+    </div>
+    <div>
+      <div class="metric-value metric-value--compact">Not tracked</div>
+      <div class="metric-note">{{ transaction_status_note }}</div>
+    </div>
+  </div>
+  {% endif %}
+  {% if "ledger" in admin_capabilities %}
+  <a href="{% url 'ledger_audit' %}" class="apex-card metric-card">
+    <div class="metric-card-top">
+      <div class="stat-label">Platform revenue</div>
+      <span class="metric-icon" style="background:#F5F3FF;color:#6D28D9;"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
+    </div>
+    <div>
+      <div class="metric-value metric-value--compact">Not configured</div>
+      <div class="metric-note">No fee or revenue ledger exists.</div>
+    </div>
+  </a>
+  {% endif %}
+</div>
+
+{% if "transactions" in admin_capabilities %}
+<div class="apex-card card-pad" style="margin-bottom:1.25rem;">
+  <div style="margin-bottom:1rem;">
+    <h2 style="font-size:1rem;font-weight:700;margin:0;">Transfer activity</h2>
+    <p class="text-muted" style="font-size:.78rem;margin:.25rem 0 0;">Recorded transfer count and volume per day, last seven days.</p>
+  </div>
+  <div style="height:260px;position:relative;"><canvas id="adminActivityChart"></canvas></div>
+</div>
+
+<div class="apex-card" style="overflow:hidden;margin-bottom:1.25rem;">
+  <div style="padding:1rem 1.25rem;border-bottom:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">
+    <div>
+      <h2 style="font-size:1rem;font-weight:700;margin:0;">Recent transfers</h2>
+      <p class="text-muted" style="font-size:.78rem;margin:.25rem 0 0;">Persisted transactions are completed, atomic transfers.</p>
+    </div>
+    <a class="btn-ghost" href="{% url 'admin_transactions' %}">All transactions</a>
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="table table-hover mb-0 align-middle">
+      <thead><tr><th>Reference</th><th>Sender</th><th>Receiver</th><th>Amount</th><th>Completed</th></tr></thead>
+      <tbody>
+      {% for txn in recent_transactions %}
+        <tr>
+          <td><a href="{% url 'admin_transaction_detail' txn.reference %}">{{ txn.reference }}</a></td>
+          <td>{{ txn.sender_account.user.get_full_name }}<div class="text-muted small">{{ txn.sender_account.account_number }}</div></td>
+          <td>{{ txn.receiver_account.user.get_full_name }}<div class="text-muted small">{{ txn.receiver_account.account_number }}</div></td>
+          <td>₦{{ txn.amount|floatformat:2 }}</td>
+          <td>{{ txn.created_at|date:"M j, Y H:i" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-4">No completed transfers have been recorded.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if "freeze_accounts" in admin_capabilities %}
+<div class="apex-card card-pad" style="margin-bottom:1.25rem;">
+  <h2 style="font-size:1rem;font-weight:700;margin-bottom:.3rem;">Customer account restrictions</h2>
+  <p class="text-muted small">Actions are recorded in the administrative audit log.</p>
+  <div class="d-flex flex-wrap gap-3">
+    <form method="post" action="{% url 'freeze_account' %}" class="d-flex flex-wrap gap-2">
+      {% csrf_token %}
+      <input name="account_number" maxlength="10" minlength="10" inputmode="numeric" required class="form-control" placeholder="Customer account number">
+      <button type="submit" class="btn btn-danger" onclick="return confirm('Freeze this customer account?')">Freeze account</button>
+    </form>
+    <form method="post" action="{% url 'unfreeze_account' %}" class="d-flex flex-wrap gap-2">
+      {% csrf_token %}
+      <input name="account_number" maxlength="10" minlength="10" inputmode="numeric" required class="form-control" placeholder="Customer account number">
+      <button type="submit" class="btn btn-success" onclick="return confirm('Reactivate this customer account?')">Reactivate account</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% if "audit" in admin_capabilities %}
+<div class="apex-card" style="overflow:hidden;">
+  <div style="padding:1rem 1.25rem;border-bottom:1px solid #E2E8F0;">
+    <h2 style="font-size:1rem;font-weight:700;margin:0;">Administrative activity</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="table mb-0 align-middle">
+      <thead><tr><th>Action</th><th>Account</th><th>Administrator</th><th>Time</th></tr></thead>
+      <tbody>
+      {% for event in recent_admin_activity %}
+        <tr><td>{{ event.get_action_display }}</td><td>{{ event.target_account_number }}</td><td>{{ event.actor.email|default:"Former user" }}</td><td>{{ event.created_at|date:"M j, Y H:i" }}</td></tr>
+      {% empty %}
+        <tr><td colspan="4" class="text-center text-muted py-3">No sensitive administrative actions recorded.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if "transactions" in admin_capabilities %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+  const activityChart = document.getElementById("adminActivityChart");
+  if (activityChart) {
+    new Chart(activityChart, {
+      type: "bar",
+      data: {
+        labels: {{ chart_labels|safe }},
+        datasets: [
+          { label: "Transfers", data: {{ chart_counts|safe }}, backgroundColor: "#2563EB", yAxisID: "count" },
+          { label: "Volume (₦)", data: {{ chart_volume|safe }}, type: "line", borderColor: "#10B981", backgroundColor: "#10B981", yAxisID: "volume" }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          count: { beginAtZero: true, position: "left", ticks: { precision: 0 } },
+          volume: { beginAtZero: true, position: "right", grid: { drawOnChartArea: false } }
+        }
+      }
+    });
+  }
+</script>
+{% endif %}
+{% endblock %}

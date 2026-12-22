@@ -37,7 +37,11 @@ The `execute_transfer()` service is thoroughly tested against the following scen
   - Transfer with insufficient funds (fails).
   - Transfer to self (fails).
   - Sender account frozen (fails).
-- **Concurrency / Race Conditions:** Currently NOT tested due to SQLite limitations.
+- **Concurrency / Race Conditions:** A focused test verifies that both account
+  rows are selected for locking in primary-key order. SQLite does not implement
+  `SELECT FOR UPDATE`, so this does not prove concurrent lock behavior. Run
+  transaction-level concurrency tests against PostgreSQL before relying on
+  production row-lock semantics.
 - **System Conservation:** `test_money_conservation_across_system` proves that the sum of all balances remains constant after a randomized stress test.
 
 ### 3.2 Ledger Integration (`transfers/tests_ledger.py`)

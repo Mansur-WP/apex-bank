@@ -1,10 +1,16 @@
 """transfers/views_ledger.py — Ledger audit and user ledger views."""
 
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.core.exceptions import ObjectDoesNotExist
 from django.core.paginator import Paginator
 
 from django.shortcuts import redirect, render
 from django.views import View
+
+from accounts.permissions import (
+    AdminCapabilityMixin,
+    CustomerOnlyMixin,
+    get_admin_capabilities,
+)
 
 from .models import LedgerEntry
 
@@ -13,18 +19,15 @@ def _get_logged_in_account(request):
     """Return the bank account tied to the current user, or None."""
     try:
         return request.user.account
-    except Exception:
+    except ObjectDoesNotExist:
         return None
 
 
-class LedgerAuditView(LoginRequiredMixin, UserPassesTestMixin, View):
+class LedgerAuditView(AdminCapabilityMixin, View):
     """Staff-only: show all ledger entries across the platform."""
 
-    login_url = "/accounts/login/"
+    capability = "ledger"
     template_name = "transfers/ledger_entries.html"
-
-    def test_func(self):
-        return bool(self.request.user.is_staff)
 
     def get(self, request):
         page_number = request.GET.get("page", 1)
@@ -46,14 +49,14 @@ class LedgerAuditView(LoginRequiredMixin, UserPassesTestMixin, View):
                 "total_count": qs.count(),
                 "account": None,
                 "filter_query": "",
+                "admin_capabilities": get_admin_capabilities(request.user),
             },
         )
 
 
-class MyLedgerEntriesView(LoginRequiredMixin, View):
+class MyLedgerEntriesView(CustomerOnlyMixin, View):
     """User: show only ledger entries affecting the user's account."""
 
-    login_url = "/accounts/login/"
     template_name = "transfers/ledger_entries.html"
 
     def get(self, request):
@@ -82,4 +85,3 @@ class MyLedgerEntriesView(LoginRequiredMixin, View):
                 "filter_query": "",
             },
         )
-

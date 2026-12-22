@@ -151,6 +151,7 @@
     /* ── MAIN LAYOUT ─────────────────────────────────────── */
     .app-main {
       margin-left: var(--sidebar-w);
+      min-width: 0;
       min-height: 100vh;
       display: flex; flex-direction: column;
     }
@@ -172,7 +173,15 @@
       cursor: pointer; padding: 0.25rem;
     }
     @media (max-width: 991px) { .topbar-toggle { display: block; } }
-    .topbar-title { font-size: 1rem; font-weight: 700; color: var(--slate-900); }
+    .topbar-title {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--slate-900);
+    }
     .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
     .topbar-avatar {
       width: 36px; height: 36px; border-radius: 50%;
@@ -182,8 +191,19 @@
     }
 
     /* ── PAGE CONTENT ────────────────────────────────────── */
-    .page-content { flex: 1; padding: 2rem 1.75rem; }
-    @media (max-width: 576px) { .page-content { padding: 1.25rem 1rem; } }
+    .page-content {
+      flex: 1;
+      width: 100%;
+      min-width: 0;
+      padding: 2rem 1.75rem;
+    }
+    @media (max-width: 576px) {
+      .page-content { padding: 1.25rem 1rem; }
+    }
+    @media (max-width: 359px) {
+      .page-content { padding-right: 0.75rem; padding-left: 0.75rem; }
+      .topbar { padding-right: 0.75rem; padding-left: 0.75rem; gap: 0.5rem; }
+    }
 
     /* ── BOTTOM NAV (mobile) ─────────────────────────────── */
     .bottom-nav {
@@ -194,6 +214,8 @@
       border-top: 1px solid var(--slate-200);
       z-index: 100;
       padding: 0 0.5rem;
+      padding-bottom: env(safe-area-inset-bottom);
+      height: calc(64px + env(safe-area-inset-bottom));
     }
     @media (max-width: 991px) { .bottom-nav { display: flex; } }
     .bnav-item {
@@ -207,7 +229,9 @@
     .bnav-item i { font-size: 1.25rem; }
     .bnav-item.active { color: var(--blue-800); }
     .bnav-item.active i { color: var(--blue-800); }
-    @media (max-width: 991px) { .page-content { padding-bottom: 80px; } }
+    @media (max-width: 991px) {
+      .page-content { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+    }
 
     /* ── SIDEBAR OVERLAY ─────────────────────────────────── */
     .sidebar-overlay {
@@ -362,7 +386,7 @@
 
 <!-- Sidebar -->
 <aside class="sidebar" id="sidebar">
-  <a class="sidebar-logo" href="{% url 'dashboard' %}">
+  <a class="sidebar-logo" href="{% if user.is_staff %}{% url 'admin_dashboard' %}{% else %}{% url 'dashboard' %}{% endif %}">
     <div class="sidebar-logo-icon">A</div>
     <div>
       <div class="sidebar-logo-name">Apex</div>
@@ -371,6 +395,40 @@
   </a>
 
   <nav class="sidebar-nav">
+    {% if user.is_staff %}
+    <div class="sidebar-section-label">Main</div>
+    <a class="sidebar-link {% if request.resolver_match.url_name == 'admin_dashboard' %}active{% endif %}" href="{% url 'admin_dashboard' %}">
+      <i class="bi bi-speedometer2"></i> Overview
+    </a>
+    {% if "customers" in admin_capabilities %}
+    <a class="sidebar-link {% if request.resolver_match.url_name == 'admin_users' or request.resolver_match.url_name == 'admin_customer_detail' %}active{% endif %}" href="{% url 'admin_users' %}">
+      <i class="bi bi-people-fill"></i> Customers
+    </a>
+    {% endif %}
+    {% if "accounts" in admin_capabilities %}
+    <a class="sidebar-link {% if request.resolver_match.url_name == 'admin_accounts' %}active{% endif %}" href="{% url 'admin_accounts' %}">
+      <i class="bi bi-wallet2"></i> Wallets
+    </a>
+    {% endif %}
+    {% if "transactions" in admin_capabilities %}
+    <a class="sidebar-link {% if request.resolver_match.url_name == 'admin_transactions' or request.resolver_match.url_name == 'admin_transaction_detail' %}active{% endif %}" href="{% url 'admin_transactions' %}">
+      <i class="bi bi-arrow-left-right"></i> Transactions
+    </a>
+    {% endif %}
+    {% if "ledger" in admin_capabilities %}
+    <a class="sidebar-link {% if request.resolver_match.url_name == 'ledger_audit' %}active{% endif %}" href="{% url 'ledger_audit' %}">
+      <i class="bi bi-journal-check"></i> Ledger Audit
+    </a>
+    {% endif %}
+    {% if "audit" in admin_capabilities %}
+    <a class="sidebar-link {% if request.resolver_match.url_name == 'admin_audit' %}active{% endif %}" href="{% url 'admin_audit' %}">
+      <i class="bi bi-shield-check"></i> Admin Audit
+    </a>
+    {% endif %}
+    <a class="sidebar-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}" href="{% url 'profile' %}">
+      <i class="bi bi-person-circle"></i> Staff Profile
+    </a>
+    {% else %}
     <div class="sidebar-section-label">Main</div>
     <a class="sidebar-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}">
       <i class="bi bi-house-door-fill"></i> Home
@@ -386,11 +444,6 @@
     </a>
     <a class="sidebar-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}" href="{% url 'profile' %}">
       <i class="bi bi-person-circle"></i> Profile
-    </a>
-    {% if user.is_staff %}
-    <div class="sidebar-section-label">Admin</div>
-    <a class="sidebar-link {% if request.resolver_match.url_name == 'admin_dashboard' %}active{% endif %}" href="{% url 'admin_dashboard' %}">
-      <i class="bi bi-speedometer2"></i> Admin Dashboard
     </a>
     {% endif %}
   </nav>
@@ -443,6 +496,24 @@
 
 <!-- Bottom nav (mobile) -->
 <nav class="bottom-nav">
+  {% if user.is_staff %}
+  <a class="bnav-item {% if request.resolver_match.url_name == 'admin_dashboard' %}active{% endif %}" href="{% url 'admin_dashboard' %}">
+    <i class="bi bi-speedometer2"></i>Overview
+  </a>
+  {% if "customers" in admin_capabilities %}
+  <a class="bnav-item {% if request.resolver_match.url_name == 'admin_users' %}active{% endif %}" href="{% url 'admin_users' %}">
+    <i class="bi bi-people-fill"></i>Customers
+  </a>
+  {% endif %}
+  {% if "transactions" in admin_capabilities %}
+  <a class="bnav-item {% if request.resolver_match.url_name == 'admin_transactions' %}active{% endif %}" href="{% url 'admin_transactions' %}">
+    <i class="bi bi-arrow-left-right"></i>Activity
+  </a>
+  {% endif %}
+  <a class="bnav-item {% if request.resolver_match.url_name == 'profile' %}active{% endif %}" href="{% url 'profile' %}">
+    <i class="bi bi-person-circle"></i>Profile
+  </a>
+  {% else %}
   <a class="bnav-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}">
     <i class="bi bi-house-fill"></i>Home
   </a>
@@ -455,6 +526,7 @@
   <a class="bnav-item {% if request.resolver_match.url_name == 'profile' %}active{% endif %}" href="{% url 'profile' %}">
     <i class="bi bi-person-circle"></i>Profile
   </a>
+  {% endif %}
 </nav>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

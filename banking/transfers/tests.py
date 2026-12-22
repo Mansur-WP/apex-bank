@@ -4,8 +4,10 @@
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.db.models import Sum
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from bank_accounts.models import Account
@@ -21,11 +23,25 @@ from .services import (
     ReceiverNotFoundError,
     SelfTransferError,
     TransferError,
+    TransferPinInvalidError,
+    TransferPinLockedError,
+    TransferPinNotSetError,
+    TRANSFER_PIN_MAX_ATTEMPTS,
     execute_transfer,
 )
 
 
 User = get_user_model()
+TEST_TRANSFER_PIN = "246810"
+
+
+def set_test_transfer_pin(user):
+    user.set_transfer_pin(TEST_TRANSFER_PIN)
+    user.save(update_fields=[
+        "transfer_pin_hash",
+        "transfer_pin_failed_attempts",
+        "transfer_pin_locked_until",
+    ])
 
 
 class TransferServiceTests(TestCase):
@@ -44,6 +60,7 @@ class TransferServiceTests(TestCase):
         )
         self.alice_account = self.alice.account
         self.bob_account = self.bob.account
+        set_test_transfer_pin(self.alice)
 
     def test_new_accounts_start_with_ten_thousand_ngn(self):
         self.assertEqual(self.alice_account.balance, Decimal("10000.00"))
@@ -55,6 +72,7 @@ class TransferServiceTests(TestCase):
             self.bob_account.account_number,
             Decimal("1500.00"),
             note="Lunch",
+            transfer_pin=TEST_TRANSFER_PIN,
         )
         self.alice_account.refresh_from_db()
         self.bob_account.refresh_from_db()
@@ -65,9 +83,41 @@ class TransferServiceTests(TestCase):
         self.assertEqual(result.transaction.amount, Decimal("1500.00"))
         self.assertEqual(result.transaction.note, "Lunch")
 
+    def test_transfer_locks_both_accounts_in_primary_key_order(self):
+        """Check lock-query order; SQLite cannot verify actual row-lock behavior."""
+        with CaptureQueriesContext(connection) as queries:
+            execute_transfer(
+                self.alice_account,
+                self.bob_account.account_number,
+                Decimal("10.00"),
+                transfer_pin=TEST_TRANSFER_PIN,
+            )
+
+        account_table = Account._meta.db_table
+        account_lock_queries = [
+            query["sql"]
+            for query in queries
+            if account_table in query["sql"]
+            and "account_number" in query["sql"]
+            and "ORDER BY" in query["sql"].upper()
+        ]
+        self.assertEqual(len(account_lock_queries), 1)
+
+        sql = account_lock_queries[0].upper()
+        order_position = sql.index("ORDER BY")
+        self.assertIn(" ASC", sql[order_position:])
+        if connection.features.has_select_for_update:
+            self.assertIn("FOR UPDATE", sql)
+            self.assertLess(order_position, sql.index("FOR UPDATE"))
+
     def test_receiver_not_found(self):
         with self.assertRaises(ReceiverNotFoundError):
-            execute_transfer(self.alice_account, "0000000000", Decimal("10.00"))
+            execute_transfer(
+                self.alice_account,
+                "0000000000",
+                Decimal("10.00"),
+                transfer_pin=TEST_TRANSFER_PIN,
+            )
 
     def test_self_transfer_rejected(self):
         with self.assertRaises(SelfTransferError):
@@ -75,6 +125,7 @@ class TransferServiceTests(TestCase):
                 self.alice_account,
                 self.alice_account.account_number,
                 Decimal("10.00"),
+                transfer_pin=TEST_TRANSFER_PIN,
             )
 
     def test_insufficient_funds(self):
@@ -83,6 +134,7 @@ class TransferServiceTests(TestCase):
                 self.alice_account,
                 self.bob_account.account_number,
                 Decimal("10000.01"),
+                transfer_pin=TEST_TRANSFER_PIN,
             )
         self.assertEqual(ctx.exception.available, Decimal("10000.00"))
 
@@ -92,6 +144,7 @@ class TransferServiceTests(TestCase):
             self.alice_account,
             self.bob_account.account_number,
             Decimal("250.50"),
+            transfer_pin=TEST_TRANSFER_PIN,
         )
         after = Account.objects.aggregate(total=Sum("balance"))["total"]
         self.assertEqual(before, after)
@@ -105,8 +158,56 @@ class TransferServiceTests(TestCase):
                 self.alice_account,
                 self.bob_account.account_number,
                 Decimal("10.00"),
+                transfer_pin=TEST_TRANSFER_PIN,
             )
         self.assertIn("Frozen users cannot transfer money", str(ctx.exception))
+
+    def test_transfer_requires_a_configured_pin(self):
+        self.alice.transfer_pin_hash = ""
+        self.alice.save(update_fields=["transfer_pin_hash"])
+
+        with self.assertRaises(TransferPinNotSetError):
+            execute_transfer(
+                self.alice_account,
+                self.bob_account.account_number,
+                Decimal("10.00"),
+                transfer_pin=TEST_TRANSFER_PIN,
+            )
+
+    def test_incorrect_pin_is_counted_and_transfer_does_not_run(self):
+        with self.assertRaises(TransferPinInvalidError):
+            execute_transfer(
+                self.alice_account,
+                self.bob_account.account_number,
+                Decimal("10.00"),
+                transfer_pin="000000",
+            )
+
+        self.alice.refresh_from_db()
+        self.alice_account.refresh_from_db()
+        self.assertEqual(self.alice.transfer_pin_failed_attempts, 1)
+        self.assertEqual(self.alice_account.balance, Decimal("10000.00"))
+
+    def test_repeated_incorrect_pins_lock_transfers(self):
+        for _ in range(TRANSFER_PIN_MAX_ATTEMPTS - 1):
+            with self.assertRaises(TransferPinInvalidError):
+                execute_transfer(
+                    self.alice_account,
+                    self.bob_account.account_number,
+                    Decimal("10.00"),
+                    transfer_pin="000000",
+                )
+
+        with self.assertRaises(TransferPinLockedError):
+            execute_transfer(
+                self.alice_account,
+                self.bob_account.account_number,
+                Decimal("10.00"),
+                transfer_pin="000000",
+            )
+
+        self.alice.refresh_from_db()
+        self.assertIsNotNone(self.alice.transfer_pin_locked_until)
 
 
 class TransferViewTests(TestCase):
@@ -123,6 +224,7 @@ class TransferViewTests(TestCase):
             first_name="Receive",
             last_name="Er",
         )
+        set_test_transfer_pin(self.sender)
         self.client.login(email="sender@apex.test", password="SecurePass123!")
 
     def test_transfer_page_requires_login(self):
@@ -136,9 +238,14 @@ class TransferViewTests(TestCase):
         response = self.client.post(
             reverse("transfer"),
             {
-                "to_account_number": receiver_number,
+                "to_account_number": (
+                    f"{receiver_number[:4]} "
+                    f"{receiver_number[4:8]} "
+                    f"{receiver_number[8:]}"
+                ),
                 "amount": "500.00",
                 "note": "Test",
+                "transfer_pin": TEST_TRANSFER_PIN,
             },
         )
         self.assertRedirects(response, reverse("dashboard"))
@@ -147,11 +254,34 @@ class TransferViewTests(TestCase):
         self.assertEqual(self.sender.account.balance, Decimal("9500.00"))
         self.assertEqual(self.receiver.account.balance, Decimal("10500.00"))
 
+    def test_incorrect_pin_does_not_transfer(self):
+        response = self.client.post(
+            reverse("transfer"),
+            {
+                "to_account_number": self.receiver.account.account_number,
+                "amount": "500.00",
+                "transfer_pin": "000000",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "transfer PIN is incorrect")
+        self.sender.account.refresh_from_db()
+        self.receiver.account.refresh_from_db()
+        self.sender.refresh_from_db()
+        self.assertEqual(self.sender.account.balance, Decimal("10000.00"))
+        self.assertEqual(self.receiver.account.balance, Decimal("10000.00"))
+        self.assertEqual(self.sender.transfer_pin_failed_attempts, 1)
+
     def test_self_transfer_shows_error(self):
         own = self.sender.account.account_number
         response = self.client.post(
             reverse("transfer"),
-            {"to_account_number": own, "amount": "100.00"},
+            {
+                "to_account_number": own,
+                "amount": "100.00",
+                "transfer_pin": TEST_TRANSFER_PIN,
+            },
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "cannot send money to yourself")
@@ -159,7 +289,11 @@ class TransferViewTests(TestCase):
     def test_invalid_account_shows_error(self):
         response = self.client.post(
             reverse("transfer"),
-            {"to_account_number": "1234567890", "amount": "50.00"},
+            {
+                "to_account_number": "1234567890",
+                "amount": "50.00",
+                "transfer_pin": TEST_TRANSFER_PIN,
+            },
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "recipient account not found")
@@ -171,10 +305,14 @@ class TransferViewTests(TestCase):
 
         response = self.client.post(
             reverse("transfer"),
-            {"to_account_number": receiver_number, "amount": "100.00"},
+            {
+                "to_account_number": receiver_number,
+                "amount": "100.00",
+                "transfer_pin": TEST_TRANSFER_PIN,
+            },
         )
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Frozen accounts cannot transfer money")
+        self.assertContains(response, "Frozen users cannot transfer money")
 
 
 class TransactionHistoryPhase4Tests(TestCase):
@@ -191,11 +329,13 @@ class TransactionHistoryPhase4Tests(TestCase):
             first_name="Bob",
             last_name="Bank",
         )
+        set_test_transfer_pin(self.alice)
         self.txn = execute_transfer(
             self.alice.account,
             self.bob.account.account_number,
             Decimal("100.00"),
             note="Phase4",
+            transfer_pin=TEST_TRANSFER_PIN,
         ).transaction
         self.client.login(email="alice@apex.test", password="SecurePass123!")
 
@@ -212,6 +352,7 @@ class TransactionHistoryPhase4Tests(TestCase):
             self.alice.account,
             self.bob.account.account_number,
             Decimal("50.00"),
+            transfer_pin=TEST_TRANSFER_PIN,
         ).transaction
         content = self.client.get(reverse("history")).content.decode()
         self.assertLess(content.index(newer.reference), content.index(self.txn.reference))
@@ -272,7 +413,14 @@ class VerifyRecipientTests(TestCase):
     def test_verify_valid_recipient_returns_name_and_bank(self):
         url = reverse("verify_recipient")
         response = self.client.get(
-            url, {"account_number": self.bob.account.account_number}
+            url,
+            {
+                "account_number": (
+                    f"{self.bob.account.account_number[:4]} "
+                    f"{self.bob.account.account_number[4:8]} "
+                    f"{self.bob.account.account_number[8:]}"
+                )
+            },
         )
         self.assertEqual(response.status_code, 200)
         data = response.json()
@@ -314,21 +462,25 @@ class TransactionAnalysisPhase5Tests(TestCase):
             first_name="Alice",
             last_name="Apex",
         )
+        set_test_transfer_pin(self.alice)
         self.bob = User.objects.create_user(
             email="bob@apex.test",
             password="SecurePass123!",
             first_name="Bob",
             last_name="Bank",
         )
+        set_test_transfer_pin(self.bob)
         self.txn1 = execute_transfer(
             self.alice.account,
             self.bob.account.account_number,
             Decimal("200.00"),
+            transfer_pin=TEST_TRANSFER_PIN,
         ).transaction
         self.txn2 = execute_transfer(
             self.bob.account,
             self.alice.account.account_number,
             Decimal("75.50"),
+            transfer_pin=TEST_TRANSFER_PIN,
         ).transaction
         self.client.login(email="alice@apex.test", password="SecurePass123!")
 
@@ -393,6 +545,7 @@ class TransactionAnalysisPhase5Tests(TestCase):
                 self.alice.account,
                 self.bob.account.account_number,
                 Decimal("1.00"),
+                transfer_pin=TEST_TRANSFER_PIN,
             )
         response = self.client.get(reverse("history"))
         self.assertContains(response, "Page 1 of")
@@ -414,4 +567,3 @@ class TransactionAnalysisPhase5Tests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["summary"].total_count, 0)
         self.assertContains(response, "No transactions in this period")
-

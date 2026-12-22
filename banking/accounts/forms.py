@@ -21,6 +21,7 @@ How it connects:
 from django import forms
 from django.contrib.auth import authenticate
 from django.contrib.auth.forms import AuthenticationForm
+from django.core.validators import RegexValidator
 from .models import CustomUser
 
 
@@ -110,3 +111,62 @@ class LoginForm(AuthenticationForm):
             "placeholder": "Password",
         }),
     )
+
+
+class TransferPinForm(forms.Form):
+    current_password = forms.CharField(
+        label="Current password",
+        widget=forms.PasswordInput(attrs={
+            "class": "form-control",
+            "autocomplete": "current-password",
+        }),
+    )
+    pin = forms.CharField(
+        label="New 6-digit transfer PIN",
+        min_length=6,
+        max_length=6,
+        validators=[RegexValidator(r"\A[0-9]{6}\Z", "PIN must contain 6 digits.")],
+        widget=forms.PasswordInput(attrs={
+            "class": "form-control",
+            "inputmode": "numeric",
+            "autocomplete": "new-password",
+            "maxlength": "6",
+        }),
+    )
+    pin_confirmation = forms.CharField(
+        label="Confirm transfer PIN",
+        min_length=6,
+        max_length=6,
+        widget=forms.PasswordInput(attrs={
+            "class": "form-control",
+            "inputmode": "numeric",
+            "autocomplete": "new-password",
+            "maxlength": "6",
+        }),
+    )
+
+    def __init__(self, user, *args, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_current_password(self):
+        password = self.cleaned_data["current_password"]
+        if not self.user.check_password(password):
+            raise forms.ValidationError("Current password is incorrect.")
+        return password
+
+    def clean_pin_confirmation(self):
+        confirmation = self.cleaned_data["pin_confirmation"]
+        pin = self.cleaned_data.get("pin")
+        if pin and confirmation != pin:
+            raise forms.ValidationError("PINs do not match.")
+        return confirmation
+
+    def save(self):
+        self.user.set_transfer_pin(self.cleaned_data["pin"])
+        self.user.save(update_fields=[
+            "transfer_pin_hash",
+            "transfer_pin_failed_attempts",
+            "transfer_pin_locked_until",
+        ])
+        return self.user
